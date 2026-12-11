@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExchangeX - Currency Converter</title>
+    <link rel="icon" href="@dyslexicisaiah.jpg">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">↗</span>
+            Exchange<span>X</span>
+        </div>
+        <div class="header-label">Currency Converter</div>
+    </header>
+
+    <main class="container">
+
+        <section class="intro">
+            <p class="small-title">SIMPLE & FAST EXCHANGE</p>
+            <h1>Currency <span>Converter</span></h1>
+            <p class="description">
+                Convert currencies quickly using the latest available exchange rates.
+            </p>
+        </section>
+
+        <section class="converter-card">
+
+            <div class="card-heading">
+                <h2>Convert money</h2>
+                <span class="live-label">
+                    <span class="live-dot"></span>
+                    Online rates
+                </span>
+            </div>
+
+            <div class="currency-box">
+                <label for="fromCurrency">From</label>
+                <div class="currency-input">
+                    <select id="fromCurrency">
+                        <option value="USD" selected>USD - US Dollar</option>
+                        <option value="EUR">EUR - Euro</option>
+                        <option value="KGS">KGS - Kyrgyz Som</option>
+                        <option value="GBP">GBP - British Pound</option>
+                        <option value="RUB">RUB - Russian Ruble</option>
+                        <option value="CNY">CNY - Chinese Yuan</option>
+                        <option value="KZT">KZT - Kazakhstani Tenge</option>
+                        <option value="JPY">JPY - Japanese Yen</option>
+                        <option value="TRY">TRY - Turkish Lira</option>
+                        <option value="CHF">CHF - Swiss Franc</option>
+                    </select>
+                    <input
+                        type="number"
+                        id="amount"
+                        value="1"
+                        min="0"
+                        step="any"
+                        placeholder="Enter amount"
+                    >
+                </div>
+            </div>
+
+            <div class="swap-container">
+                <div class="line"></div>
+                <button id="swapBtn" class="swap-button" aria-label="Swap currencies">
+                    ⇅
+                </button>
+                <div class="line"></div>
+            </div>
+
+            <div class="currency-box">
+                <label for="toCurrency">To</label>
+                <div class="currency-input">
+                    <select id="toCurrency">
+                        <option value="KGS" selected>KGS - Kyrgyz Som</option>
+                        <option value="USD">USD - US Dollar</option>
+                        <option value="EUR">EUR - Euro</option>
+                        <option value="GBP">GBP - British Pound</option>
+                        <option value="RUB">RUB - Russian Ruble</option>
+                        <option value="CNY">CNY - Chinese Yuan</option>
+                        <option value="KZT">KZT - Kazakhstani Tenge</option>
+                        <option value="JPY">JPY - Japanese Yen</option>
+                        <option value="TRY">TRY - Turkish Lira</option>
+                        <option value="CHF">CHF - Swiss Franc</option>
+                    </select>
+
+                    <div class="result-box">
+                        <span id="result">Loading...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="status" class="status">
+                Getting exchange rate...
+            </div>
+
+            <div class="rate-info">
+                <span>Exchange rate</span>
+                <strong id="rate">Loading...</strong>
+            </div>
+
+            <button id="convertBtn" class="convert-button">
+                Convert Currency <span>→</span>
+            </button>
+
+        </section>
+
+        <p class="footer-note">
+            ExchangeX · Exchange rates provided by Frankfurter API
+        </p>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
