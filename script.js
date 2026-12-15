@@ -1,10 +1,9 @@
-
 // =====================================
 // EXCHANGEX - CURRENCY CONVERTER
-// API: Frankfurter API v2
+// API: ExchangeRate-API (Supports KGS & 160+ currencies)
 // =====================================
 
-const API_URL = "https://api.frankfurter.dev/v2/rate";
+const API_URL = "https://er-api.com";
 
 const CACHE_TIME = 10 * 60 * 1000;
 const REQUEST_TIMEOUT = 12000;
@@ -31,6 +30,18 @@ let requestId = 0;
 let inputTimer = null;
 
 // =====================================
+// HELPER FOR BUTTON TEXT
+// =====================================
+
+function setButtonLabel(text) {
+    if (buttonText) {
+        buttonText.textContent = text;
+    } else if (convertButton) {
+        convertButton.textContent = text;
+    }
+}
+
+// =====================================
 // FORMAT NUMBERS
 // =====================================
 
@@ -51,6 +62,7 @@ function formatRate(value) {
 // =====================================
 
 function showStatus(message, type = "") {
+    if (!statusElement) return;
     statusElement.textContent = message;
     statusElement.className = "status";
 
@@ -60,84 +72,13 @@ function showStatus(message, type = "") {
 }
 
 // =====================================
-// GET EXCHANGE RATE
-// =====================================
-
-async function getExchangeRate(from, to) {
-
-    if (from === to) {
-        return {
-            rate: 1,
-            date: null
-        };
-    }
-
-    const cacheKey = `${from}_${to}`;
-
-    // Check cached rate
-    const cached = rateCache.get(cacheKey);
-
-    if (cached && Date.now() - cached.timestamp < CACHE_TIME) {
-        return cached.data;
-    }
-
-    const url = `${API_URL}/${encodeURIComponent(from)}/${encodeURIComponent(to)}`;
-
-    const controller = new AbortController();
-
-    const timeoutId = setTimeout(() => {
-        controller.abort();
-    }, REQUEST_TIMEOUT);
-
-    try {
-        const response = await fetch(url, {
-            method: "GET",
-            headers: {
-                "Accept": "application/json"
-            },
-            signal: controller.signal
-        });
-
-        if (!response.ok) {
-            throw new Error(
-                `API request failed: ${response.status}`
-            );
-        }
-
-        const data = await response.json();
-
-        if (
-            typeof data.rate !== "number" ||
-            !Number.isFinite(data.rate) ||
-            data.rate <= 0 ||
-            !data.date
-        ) {
-            throw new Error("Invalid API response.");
-        }
-
-        const rateData = {
-            rate: data.rate,
-            date: data.date
-        };
-
-        // Save rate in cache
-        rateCache.set(cacheKey, {
-            data: rateData,
-            timestamp: Date.now()
-        });
-
-        return rateData;
-
-    } finally {
-        clearTimeout(timeoutId);
-    }
-}
-
-// =====================================
 // VALIDATE INPUT
 // =====================================
 
 function validateAmount() {
+    if (!amountInput) {
+        return { valid: false, message: "Amount input not found." };
+    }
 
     const rawValue = amountInput.value.trim();
 
@@ -175,24 +116,21 @@ function validateAmount() {
 // =====================================
 
 async function convertCurrency() {
-
-    // Cancel the previous request
     if (currentController) {
         currentController.abort();
     }
 
     const currentRequest = ++requestId;
-
     const validation = validateAmount();
 
     if (!validation.valid) {
-        resultElement.textContent = "—";
-        rateElement.textContent = "—";
+        if (resultElement) resultElement.textContent = "—";
+        if (rateElement) rateElement.textContent = "—";
 
         showStatus(validation.message, "error");
 
-        convertButton.disabled = false;
-        buttonText.textContent = "Convert Currency";
+        if (convertButton) convertButton.disabled = false;
+        setButtonLabel("Convert Currency →");
 
         return;
     }
@@ -201,11 +139,11 @@ async function convertCurrency() {
     const to = toCurrency.value;
     const amount = validation.amount;
 
-    convertButton.disabled = true;
-    buttonText.textContent = "Converting...";
+    if (convertButton) convertButton.disabled = true;
+    setButtonLabel("Converting...");
 
-    resultElement.textContent = "Loading...";
-    rateElement.textContent = "Loading...";
+    if (resultElement) resultElement.textContent = "Loading...";
+    if (rateElement) rateElement.textContent = "Loading...";
 
     showStatus("Getting the latest available exchange rate...");
 
@@ -217,7 +155,6 @@ async function convertCurrency() {
     }, REQUEST_TIMEOUT);
 
     try {
-
         let rateData;
 
         if (from === to) {
@@ -226,15 +163,13 @@ async function convertCurrency() {
                 date: null
             };
         } else {
-
             const cacheKey = `${from}_${to}`;
             const cached = rateCache.get(cacheKey);
 
             if (cached && Date.now() - cached.timestamp < CACHE_TIME) {
                 rateData = cached.data;
             } else {
-
-                const url = `${API_URL}/${encodeURIComponent(from)}/${encodeURIComponent(to)}`;
+                const url = `${API_URL}/${encodeURIComponent(from)}`;
 
                 const response = await fetch(url, {
                     method: "GET",
@@ -251,19 +186,24 @@ async function convertCurrency() {
                 }
 
                 const data = await response.json();
+                const targetRate = data?.rates?.[to];
 
                 if (
-                    typeof data.rate !== "number" ||
-                    !Number.isFinite(data.rate) ||
-                    data.rate <= 0 ||
-                    !data.date
+                    data.result !== "success" ||
+                    typeof targetRate !== "number" ||
+                    !Number.isFinite(targetRate) ||
+                    targetRate <= 0
                 ) {
                     throw new Error("Invalid exchange rate received.");
                 }
 
+                const cleanDate = data.time_last_update_utc
+                    ? new Date(data.time_last_update_utc).toISOString().split("T")[0]
+                    : null;
+
                 rateData = {
-                    rate: data.rate,
-                    date: data.date
+                    rate: targetRate,
+                    date: cleanDate
                 };
 
                 rateCache.set(cacheKey, {
@@ -273,7 +213,6 @@ async function convertCurrency() {
             }
         }
 
-        // Ignore old responses
         if (currentRequest !== requestId) {
             return;
         }
@@ -284,41 +223,32 @@ async function convertCurrency() {
             throw new Error("The converted amount is too large.");
         }
 
-        // Display result
-        resultElement.textContent = formatNumber(convertedAmount);
+        if (resultElement) {
+            resultElement.textContent = formatNumber(convertedAmount);
+        }
 
-        // Display exchange rate
-        rateElement.textContent =
-            `1 ${from} = ${formatRate(rateData.rate)} ${to}`;
+        if (rateElement) {
+            rateElement.textContent = `1 ${from} = ${formatRate(rateData.rate)} ${to}`;
+        }
 
         if (rateData.date) {
-            showStatus(
-                `Reference rate date: ${rateData.date}`,
-                "success"
-            );
+            showStatus(`Reference rate date: ${rateData.date}`, "success");
         } else {
-            showStatus(
-                "Both currencies are the same. Rate: 1:1.",
-                "success"
-            );
+            showStatus("Both currencies are the same. Rate: 1:1.", "success");
         }
 
     } catch (error) {
-
         if (currentRequest !== requestId) {
             return;
         }
 
         console.error("Currency conversion error:", error);
 
-        resultElement.textContent = "Unavailable";
-        rateElement.textContent = "Unavailable";
+        if (resultElement) resultElement.textContent = "Unavailable";
+        if (rateElement) rateElement.textContent = "Unavailable";
 
         if (error.name === "AbortError") {
-            showStatus(
-                "Request timed out. Please try again.",
-                "error"
-            );
+            showStatus("Request timed out. Please try again.", "error");
         } else {
             showStatus(
                 "Unable to connect to the exchange rate service. Check your internet connection and try again.",
@@ -327,73 +257,51 @@ async function convertCurrency() {
         }
 
     } finally {
-
         clearTimeout(timeoutId);
 
         if (currentRequest === requestId) {
-            convertButton.disabled = false;
-            buttonText.textContent = "Convert Currency";
-
-            if (currentController === controller) {
-                currentController = null;
-            }
+            if (convertButton) convertButton.disabled = false;
+            setButtonLabel("Convert Currency →");
         }
     }
 }
 
 // =====================================
-// AUTOMATIC CONVERSION
-// =====================================
-
-function scheduleConversion() {
-
-    clearTimeout(inputTimer);
-
-    inputTimer = setTimeout(() => {
-        convertCurrency();
-    }, INPUT_DELAY);
-}
-
-// =====================================
-// SWAP CURRENCIES
-// =====================================
-
-swapButton.addEventListener("click", () => {
-
-    const previousFrom = fromCurrency.value;
-
-    fromCurrency.value = toCurrency.value;
-    toCurrency.value = previousFrom;
-
-    convertCurrency();
-});
-
-// =====================================
 // EVENT LISTENERS
 // =====================================
 
-// Convert button
-convertButton.addEventListener("click", () => {
-    clearTimeout(inputTimer);
-    convertCurrency();
-});
+if (swapButton) {
+    swapButton.addEventListener("click", () => {
+        const temp = fromCurrency.value;
+        fromCurrency.value = toCurrency.value;
+        toCurrency.value = temp;
+        convertCurrency();
+    });
+}
 
-// Amount input
-amountInput.addEventListener("input", scheduleConversion);
+if (convertButton) {
+    convertButton.addEventListener("click", (e) => {
+        e.preventDefault();
+        convertCurrency();
+    });
+}
 
-// Currency selection
-fromCurrency.addEventListener("change", () => {
-    clearTimeout(inputTimer);
-    convertCurrency();
-});
+if (amountInput) {
+    amountInput.addEventListener("input", () => {
+        clearTimeout(inputTimer);
+        inputTimer = setTimeout(() => {
+            convertCurrency();
+        }, INPUT_DELAY);
+    });
+}
 
-toCurrency.addEventListener("change", () => {
-    clearTimeout(inputTimer);
-    convertCurrency();
-});
+if (fromCurrency) {
+    fromCurrency.addEventListener("change", convertCurrency);
+}
 
-// =====================================
-// INITIALIZATION
-// =====================================
+if (toCurrency) {
+    toCurrency.addEventListener("change", convertCurrency);
+}
 
+// Run on page load
 convertCurrency();
